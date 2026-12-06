@@ -1312,9 +1312,9 @@ export default function AdminPage() {
                   Notifications: Resend emails (client + clinic); Twilio SMS confirmation
                   when a phone number is present;{" "}
                   <strong className="font-semibold text-[#2a211b]">
-                    SMS reminder ~24h before
+                    SMS reminder the day before
                   </strong>{" "}
-                  confirmed appointments (hourly cron) plus day-before reminder emails;
+                  confirmed appointments (daily cron at 07:00 UTC) plus reminder emails;
                   .ics / Google Calendar links; optional Google Calendar API sync.
                 </li>
                 <li className="pl-1">
@@ -1398,7 +1398,7 @@ export default function AdminPage() {
                   <code className="rounded bg-[#f1e6d6] px-1 py-0.5 text-xs">
                     /api/cron/booking-reminders
                   </code>{" "}
-                  hourly. Needs Vercel Pro for hourly schedules.
+                  daily at 07:00 UTC. Hobby cannot run hourly crons.
                 </li>
                 <li className="pl-1">
                   <strong className="font-semibold text-[#2a211b]">

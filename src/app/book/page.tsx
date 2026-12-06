@@ -534,7 +534,7 @@ function BookPageContent() {
                   required
                   value={clientPhone}
                   onChange={setClientPhone}
-                  hint="Required — we text a reminder 24 hours before. UK numbers, e.g. 07712 345678."
+                  hint="Required — we text a reminder the day before. UK numbers, e.g. 07712 345678."
                 />
               </div>
 

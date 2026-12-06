@@ -18,7 +18,7 @@ function isDryRun(request: Request): boolean {
   return value === "1" || value.toLowerCase() === "true";
 }
 
-/** Hourly Vercel Cron: SMS ~24h before confirmed appointments; email day-before. */
+/** Daily Vercel Cron (07:00 UTC, Hobby limit): SMS for the next ~48h; email day-before. */
 export async function GET(request: Request) {
   if (!authorize(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

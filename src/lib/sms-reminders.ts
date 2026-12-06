@@ -10,7 +10,19 @@ import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import type { Booking, BookingStatus } from "@/lib/supabase/types";
 
 export const SMS_REMINDER_LEAD_HOURS = 24;
+/** Hobby Vercel only allows a daily cron, so the live job uses a 48h window. */
+export const SMS_REMINDER_DAILY_LEAD_HOURS = 48;
 export const CLINIC_TIMEZONE = "Europe/London";
+
+export function resolveSmsReminderLeadHours(
+  raw = process.env.SMS_REMINDER_LEAD_HOURS,
+): number {
+  const parsed = Number(raw);
+  if (Number.isFinite(parsed) && parsed > 0 && parsed <= 72) {
+    return parsed;
+  }
+  return SMS_REMINDER_DAILY_LEAD_HOURS;
+}
 
 export type SmsReminderSkipReason =
   | "cancelled"
@@ -146,6 +158,7 @@ export type SmsReminderResult = {
   sent: number;
   skipped: number;
   dryRun: boolean;
+  leadHours?: number;
   errors: string[];
   skippedReasons: Partial<Record<SmsReminderSkipReason | "twilio_unset", number>>;
   previews?: Array<{
@@ -164,21 +177,25 @@ function bump(
 }
 
 /**
- * Texts clients ~24h before a confirmed appointment (Europe/London, incl. BST).
- * Designed for an hourly Vercel Cron. Reschedules send again because we store
- * the appointment start the SMS was sent for (`reminder_sms_for_start`).
+ * Texts clients before a confirmed appointment (Europe/London, incl. BST).
+ * Default lead is 48h so a daily 07:00 UTC Hobby cron still hits tomorrow.
+ * Set SMS_REMINDER_LEAD_HOURS=24 after upgrading to Pro hourly cron.
+ * Reschedules send again because we store `reminder_sms_for_start`.
  */
 export async function processSmsReminders(options?: {
   now?: DateTime;
   dryRun?: boolean;
+  leadHours?: number;
 }): Promise<SmsReminderResult> {
   const dryRun = Boolean(options?.dryRun);
+  const leadHours = options?.leadHours ?? resolveSmsReminderLeadHours();
   const empty = (extra?: Partial<SmsReminderResult>): SmsReminderResult => ({
     ok: true,
     scanned: 0,
     sent: 0,
     skipped: 0,
     dryRun,
+    leadHours,
     errors: [],
     skippedReasons: {},
     ...extra,
@@ -202,7 +219,7 @@ export async function processSmsReminders(options?: {
 
   const now = options?.now ?? DateTime.now().setZone(CLINIC_TIMEZONE);
   const fromDate = now.toISODate();
-  const toDate = now.plus({ days: 2 }).toISODate();
+  const toDate = now.plus({ hours: leadHours }).toISODate();
   if (!fromDate || !toDate) {
     return empty({
       ok: false,
@@ -229,7 +246,7 @@ export async function processSmsReminders(options?: {
   const previews: NonNullable<SmsReminderResult["previews"]> = [];
 
   for (const booking of bookings) {
-    const decision = evaluateSmsReminder(booking, now);
+    const decision = evaluateSmsReminder(booking, now, leadHours);
     if (decision.action === "skip") {
       skipped += 1;
       bump(skippedReasons, decision.reason);
@@ -319,6 +336,7 @@ export async function processSmsReminders(options?: {
     sent,
     skipped,
     dryRun,
+    leadHours,
     errors,
     skippedReasons,
     ...(dryRun ? { previews } : {}),

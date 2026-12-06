@@ -6,6 +6,7 @@ import {
   evaluateSmsReminder,
   phoneSkipReason,
   reminderAlreadySentForStart,
+  resolveSmsReminderLeadHours,
   treatmentLabelForReminder,
 } from "./sms-reminders";
 import type { BookingStatus } from "./supabase/types";
@@ -101,6 +102,24 @@ describe("evaluateSmsReminder", () => {
       assert.equal(decision.start.offset, 60);
       assert.equal(decision.start.toFormat("HH:mm"), "10:00");
     }
+  });
+
+  it("with a 48h daily window, includes tomorrow afternoon from 07:00", () => {
+    const morning = DateTime.fromISO("2026-12-07T07:00:00", { zone: ZONE });
+    const decision = evaluateSmsReminder(booking({}), morning, 48);
+    assert.equal(decision.action, "send");
+  });
+});
+
+describe("resolveSmsReminderLeadHours", () => {
+  it("defaults to 48 for the daily Hobby cron", () => {
+    assert.equal(resolveSmsReminderLeadHours(undefined), 48);
+    assert.equal(resolveSmsReminderLeadHours(""), 48);
+    assert.equal(resolveSmsReminderLeadHours("nope"), 48);
+  });
+
+  it("accepts a 24h override for Pro hourly cron", () => {
+    assert.equal(resolveSmsReminderLeadHours("24"), 24);
   });
 });
 
