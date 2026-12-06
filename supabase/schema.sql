@@ -81,6 +81,10 @@ alter table public.bookings add column if not exists deposit_cents integer;
 alter table public.bookings add column if not exists stripe_checkout_session_id text;
 alter table public.bookings add column if not exists stripe_payment_intent_id text;
 
+alter table public.bookings add column if not exists reminder_email_sent_at timestamptz;
+alter table public.bookings add column if not exists reminder_sms_sent_at timestamptz;
+alter table public.bookings add column if not exists reminder_sms_for_start timestamptz;
+
 alter table public.bookings drop constraint if exists bookings_status_check;
 alter table public.bookings add constraint bookings_status_check check (
   status in ('pending', 'pending_payment', 'confirmed', 'completed', 'cancelled')

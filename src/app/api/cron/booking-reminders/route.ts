@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { processBookingReminders } from "@/lib/booking-reminders";
+import { processSmsReminders } from "@/lib/sms-reminders";
 
-export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function authorize(request: Request): boolean {
@@ -13,17 +13,37 @@ function authorize(request: Request): boolean {
   return bearer === secret || query === secret;
 }
 
-/** Hourly Vercel Cron: email clients ~24h before their appointment. */
+function isDryRun(request: Request): boolean {
+  const value = new URL(request.url).searchParams.get("dryRun")?.trim() ?? "";
+  return value === "1" || value.toLowerCase() === "true";
+}
+
+/** Hourly Vercel Cron: SMS ~24h before confirmed appointments; email day-before. */
 export async function GET(request: Request) {
   if (!authorize(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const result = await processBookingReminders();
+  const dryRun = isDryRun(request);
+  const sms = await processSmsReminders({ dryRun });
+  const email = dryRun
+    ? {
+        ok: true,
+        scanned: 0,
+        sent: 0,
+        skipped: 0,
+        targetDate: null,
+        errors: [] as string[],
+      }
+    : await processBookingReminders();
+
+  const result = { dryRun, sms, email };
   console.info("booking-reminders", result);
 
+  const ok = sms.ok && email.ok;
+  const sent = sms.sent + email.sent;
   return NextResponse.json(result, {
-    status: result.ok || result.sent > 0 ? 200 : 500,
+    status: ok || sent > 0 ? 200 : 500,
   });
 }
 

@@ -25,7 +25,7 @@ const REMINDABLE_STATUSES = new Set(["confirmed", "pending"]);
 
 /**
  * Emails clients a day-before reminder for upcoming appointments (UK time).
- * Designed for a daily Vercel Cron (Hobby allows once per day).
+ * Designed to run from the hourly Vercel Cron alongside SMS reminders.
  */
 export async function processBookingReminders(options?: {
   now?: DateTime;

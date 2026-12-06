@@ -76,6 +76,10 @@ export type Booking = {
   stripe_payment_intent_id?: string | null;
   /** Set when the ~24h client reminder email has been sent */
   reminder_email_sent_at?: string | null;
+  /** Set when the ~24h client reminder SMS has been sent */
+  reminder_sms_sent_at?: string | null;
+  /** Appointment start (UTC) the SMS reminder was sent for — used to re-send after reschedule */
+  reminder_sms_for_start?: string | null;
   created_at: string;
 };
 

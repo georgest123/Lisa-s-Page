@@ -106,8 +106,8 @@ export default function CreditsPage() {
                 via Twilio when a phone number is provided.
               </li>
               <li>
-                Automatic day-before reminder emails for tomorrow&apos;s
-                appointments (daily scheduled job).
+                Automatic SMS reminder ~24 hours before a confirmed appointment
+                (hourly scheduled job, UK time); day-before reminder emails as well.
               </li>
               <li>
                 Calendar artefacts: .ics download and Google Calendar links;

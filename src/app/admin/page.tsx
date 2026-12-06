@@ -940,6 +940,16 @@ export default function AdminPage() {
       return;
     }
 
+    const existing = editingBookingId
+      ? bookings.find((booking) => booking.id === editingBookingId)
+      : undefined;
+    const existingTime = existing?.requested_time?.slice(0, 5) ?? "";
+    const scheduleChanged = Boolean(
+      existing &&
+        (existing.requested_date !== addBookingForm.date ||
+          existingTime !== timeCheck),
+    );
+
     const payload = {
       client_name: addBookingForm.clientName.trim(),
       client_email: addBookingForm.clientEmail.trim(),
@@ -954,6 +964,13 @@ export default function AdminPage() {
       requested_time: timeNorm,
       notes: addBookingForm.notes.trim() || null,
       status: addBookingForm.status,
+      ...(scheduleChanged
+        ? {
+            reminder_sms_sent_at: null,
+            reminder_sms_for_start: null,
+            reminder_email_sent_at: null,
+          }
+        : {}),
     };
 
     setAddBookingSaving(true);
@@ -1295,10 +1312,10 @@ export default function AdminPage() {
                   Notifications: Resend emails (client + clinic); Twilio SMS confirmation
                   when a phone number is present;{" "}
                   <strong className="font-semibold text-[#2a211b]">
-                    day-before reminder emails
+                    SMS reminder ~24h before
                   </strong>{" "}
-                  via daily cron; .ics / Google Calendar links; optional Google Calendar
-                  API sync.
+                  confirmed appointments (hourly cron) plus day-before reminder emails;
+                  .ics / Google Calendar links; optional Google Calendar API sync.
                 </li>
                 <li className="pl-1">
                   <strong className="font-semibold text-[#2a211b]">Policies</strong>{" "}
@@ -1347,12 +1364,23 @@ export default function AdminPage() {
                 </li>
                 <li className="pl-1">
                   <strong className="font-semibold text-[#2a211b]">Twilio SMS:</strong>{" "}
-                  ensure{" "}
+                  set{" "}
+                  <code className="rounded bg-[#f1e6d6] px-1 py-0.5 text-xs">
+                    TWILIO_ACCOUNT_SID
+                  </code>
+                  ,{" "}
+                  <code className="rounded bg-[#f1e6d6] px-1 py-0.5 text-xs">
+                    TWILIO_AUTH_TOKEN
+                  </code>
+                  , and either{" "}
                   <code className="rounded bg-[#f1e6d6] px-1 py-0.5 text-xs">
                     TWILIO_FROM_NUMBER
                   </code>{" "}
-                  is set (plus Account SID + Auth Token) so confirmation texts send.
-                  Trial accounts can usually only text verified numbers.
+                  or{" "}
+                  <code className="rounded bg-[#f1e6d6] px-1 py-0.5 text-xs">
+                    TWILIO_MESSAGING_SERVICE_SID
+                  </code>
+                  . Trial accounts can usually only text verified numbers.
                 </li>
                 <li className="pl-1">
                   <strong className="font-semibold text-[#2a211b]">
@@ -1362,11 +1390,15 @@ export default function AdminPage() {
                   <code className="rounded bg-[#f1e6d6] px-1 py-0.5 text-xs">
                     supabase/add_booking_reminders.sql
                   </code>{" "}
-                  once if you have not already. Cron hits{" "}
+                  (email) and{" "}
+                  <code className="rounded bg-[#f1e6d6] px-1 py-0.5 text-xs">
+                    supabase/add_booking_sms_reminders.sql
+                  </code>{" "}
+                  (SMS) once if you have not already. Cron hits{" "}
                   <code className="rounded bg-[#f1e6d6] px-1 py-0.5 text-xs">
                     /api/cron/booking-reminders
                   </code>{" "}
-                  daily at 07:00 UTC.
+                  hourly. Needs Vercel Pro for hourly schedules.
                 </li>
                 <li className="pl-1">
                   <strong className="font-semibold text-[#2a211b]">

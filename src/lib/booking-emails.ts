@@ -3,7 +3,7 @@ import {
   buildCalendarArtifactsFromBooking,
   loadBookingDetailsForCalendar,
 } from "@/lib/booking-calendar";
-import { sendBookingSms } from "@/lib/booking-sms";
+import { getTwilioConfig, sendBookingSms } from "@/lib/booking-sms";
 import { getPublicSiteUrl } from "@/lib/site-url";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 
@@ -127,12 +127,7 @@ export async function sendBookingNotifications(
     `
       : "";
 
-  const twilioReady = Boolean(
-    process.env.TWILIO_ACCOUNT_SID?.trim() &&
-      process.env.TWILIO_AUTH_TOKEN?.trim() &&
-      (process.env.TWILIO_FROM_NUMBER?.trim() ||
-        process.env.TWILIO_PHONE_NUMBER?.trim()),
-  );
+  const twilioReady = Boolean(getTwilioConfig());
 
   const smsNote =
     booking.client_phone && twilioReady
