@@ -4,7 +4,7 @@ import {
   parseBookingStartLondon,
 } from "@/lib/booking-calendar";
 import { getTwilioConfig, sendTwilioSms } from "@/lib/booking-sms";
-import { CLINIC_PHONE_DISPLAY } from "@/lib/clinic-contact";
+import { CLINIC_SMS_NO_REPLY } from "@/lib/clinic-contact";
 import { toE164Phone } from "@/lib/phone";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import type { Booking, BookingStatus } from "@/lib/supabase/types";
@@ -135,7 +135,7 @@ export function buildReminderSmsBody(options: {
     .toFormat("ccc d LLL 'at' HH:mm");
   const prefix = "L'Beau Clinique: ";
   const middle = ` on ${when}`;
-  const suffix = `. Need to change? Call ${CLINIC_PHONE_DISPLAY}`;
+  const suffix = `. ${CLINIC_SMS_NO_REPLY}`;
   const budget = 160 - prefix.length - middle.length - suffix.length;
   let treatment = options.treatmentLabel.replace(/\s+/g, " ").trim();
   if (treatment.length > budget && budget > 3) {
