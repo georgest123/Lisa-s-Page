@@ -4,6 +4,7 @@ import {
   buildSmsBody,
   getTwilioConfig,
   sendTwilioSms,
+  twilioFromIdentity,
   twilioMessageParams,
 } from "./booking-sms";
 
@@ -20,11 +21,26 @@ describe("buildSmsBody", () => {
     assert.match(body, /Hi Amelia/);
     assert.match(body, /confirmed for 2026-12-08 at 14:30/);
     assert.match(body, /Cryo 21 — Fat freezing/);
+    assert.match(body, /Need to change\? Call 07717 096809/);
+    assert.doesNotMatch(body, /Reply/i);
   });
 
-  it("writes an update message", () => {
+  it("writes an update message that asks them to call, not reply", () => {
     const body = buildSmsBody(booking, "updated", "Face 21");
     assert.match(body, /updated to 2026-12-08 at 14:30/);
+    assert.match(body, /Need to change\? Call 07717 096809/);
+    assert.doesNotMatch(body, /Reply/i);
+  });
+});
+
+describe("twilioFromIdentity", () => {
+  it("passes alphanumeric sender IDs through without E.164 conversion", () => {
+    assert.equal(twilioFromIdentity("LBeauClinic"), "LBeauClinic");
+    assert.equal(twilioFromIdentity("  LBeauClinic  "), "LBeauClinic");
+  });
+
+  it("still accepts E.164 numbers as From", () => {
+    assert.equal(twilioFromIdentity("+447700900123"), "+447700900123");
   });
 });
 
@@ -47,11 +63,11 @@ describe("getTwilioConfig", () => {
       delete process.env.TWILIO_MESSAGING_SERVICE_SID;
       assert.equal(getTwilioConfig(), null);
 
-      process.env.TWILIO_FROM_NUMBER = "+447700900123";
+      process.env.TWILIO_FROM_NUMBER = "LBeauClinic";
       assert.deepEqual(getTwilioConfig(), {
         accountSid: "ACxxx",
         authToken: "token",
-        from: "+447700900123",
+        from: "LBeauClinic",
       });
 
       delete process.env.TWILIO_FROM_NUMBER;
@@ -87,10 +103,10 @@ describe("twilioMessageParams", () => {
       config: {
         accountSid: "AC",
         authToken: "tok",
-        from: "+447700900123",
+        from: "LBeauClinic",
       },
     });
-    assert.equal(params.get("From"), "+447700900123");
+    assert.equal(params.get("From"), "LBeauClinic");
     assert.equal(params.get("MessagingServiceSid"), null);
   });
 });

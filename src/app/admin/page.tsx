@@ -1376,11 +1376,16 @@ export default function AdminPage() {
                   <code className="rounded bg-[#f1e6d6] px-1 py-0.5 text-xs">
                     TWILIO_FROM_NUMBER
                   </code>{" "}
-                  or{" "}
+                  (alphanumeric sender such as{" "}
+                  <code className="rounded bg-[#f1e6d6] px-1 py-0.5 text-xs">
+                    LBeauClinic
+                  </code>
+                  , max 11 characters) or{" "}
                   <code className="rounded bg-[#f1e6d6] px-1 py-0.5 text-xs">
                     TWILIO_MESSAGING_SERVICE_SID
                   </code>
-                  . Trial accounts can usually only text verified numbers.
+                  . Texts are no-reply — clients are asked to call the clinic. Trial
+                  accounts can usually only text verified numbers.
                 </li>
                 <li className="pl-1">
                   <strong className="font-semibold text-[#2a211b]">

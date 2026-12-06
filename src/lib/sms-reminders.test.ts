@@ -153,7 +153,8 @@ describe("buildReminderSmsBody", () => {
     assert.match(body, /L'Beau Clinique/);
     assert.match(body, /Cryo 21 — Fat freezing/);
     assert.match(body, /Tue 8 Dec at 14:30/);
-    assert.match(body, /07717 096809/);
+    assert.match(body, /Need to change\? Call 07717 096809/);
+    assert.doesNotMatch(body, /Reply/i);
     assert.ok(body.length <= 160, body);
   });
 

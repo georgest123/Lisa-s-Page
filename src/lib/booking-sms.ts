@@ -1,5 +1,6 @@
-import type { Booking } from "@/lib/supabase/types";
+import { CLINIC_SMS_NO_REPLY } from "@/lib/clinic-contact";
 import { toE164Phone } from "@/lib/phone";
+import type { Booking } from "@/lib/supabase/types";
 
 export type BookingSmsKind = "created" | "updated";
 
@@ -10,13 +11,24 @@ export type TwilioConfig = {
   messagingServiceSid?: string;
 };
 
+/**
+ * Twilio `From` may be an E.164 number or an alphanumeric sender ID
+ * (e.g. LBeauClinic, max 11 characters). Do not treat it as a phone number.
+ */
+export function twilioFromIdentity(
+  raw: string | null | undefined,
+): string | null {
+  const value = raw?.trim();
+  return value ? value : null;
+}
+
 export function getTwilioConfig(): TwilioConfig | null {
   const accountSid = process.env.TWILIO_ACCOUNT_SID?.trim();
   const authToken = process.env.TWILIO_AUTH_TOKEN?.trim();
   const messagingServiceSid = process.env.TWILIO_MESSAGING_SERVICE_SID?.trim();
-  const from =
-    process.env.TWILIO_FROM_NUMBER?.trim() ||
-    process.env.TWILIO_PHONE_NUMBER?.trim();
+  const from = twilioFromIdentity(
+    process.env.TWILIO_FROM_NUMBER || process.env.TWILIO_PHONE_NUMBER,
+  );
 
   if (!accountSid || !authToken) return null;
   if (!messagingServiceSid && !from) return null;
@@ -63,16 +75,16 @@ export function buildSmsBody(
 
   switch (kind) {
     case "updated":
-      return `Hi ${firstName}, your L'Beau Clinique booking was updated to ${when} (${treatmentLabel}). Reply to this number if you need us.`;
+      return `Hi ${firstName}, your L'Beau Clinique booking was updated to ${when} (${treatmentLabel}). ${CLINIC_SMS_NO_REPLY}`;
     case "created":
       if (booking.status === "confirmed") {
-        return `Hi ${firstName}, your L'Beau Clinique booking is confirmed for ${when} (${treatmentLabel}). We look forward to seeing you.`;
+        return `Hi ${firstName}, your L'Beau Clinique booking is confirmed for ${when} (${treatmentLabel}). ${CLINIC_SMS_NO_REPLY}`;
       }
-      return `Hi ${firstName}, we received your L'Beau Clinique booking request for ${when} (${treatmentLabel}). We'll confirm shortly.`;
+      return `Hi ${firstName}, we received your L'Beau Clinique booking request for ${when} (${treatmentLabel}). We'll confirm shortly. ${CLINIC_SMS_NO_REPLY}`;
     default: {
       const _never: never = kind;
       void _never;
-      return `Hi ${firstName}, your L'Beau Clinique booking is ${when} (${treatmentLabel}).`;
+      return `Hi ${firstName}, your L'Beau Clinique booking is ${when} (${treatmentLabel}). ${CLINIC_SMS_NO_REPLY}`;
     }
   }
 }

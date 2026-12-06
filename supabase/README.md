@@ -67,7 +67,7 @@ Each run emails clients with a **tomorrow** appointment (`confirmed` / `pending`
    - `CRON_SECRET`
    - `TWILIO_ACCOUNT_SID`
    - `TWILIO_AUTH_TOKEN`
-   - **either** `TWILIO_FROM_NUMBER` (E.164, e.g. `+447…`) **or** `TWILIO_MESSAGING_SERVICE_SID`
+   - **either** `TWILIO_FROM_NUMBER` (alphanumeric sender ID up to 11 chars, e.g. `LBeauClinic`, or an E.164 number) **or** `TWILIO_MESSAGING_SERVICE_SID`
 3. The same daily cron sends one reminder SMS when a **confirmed** booking (deposit paid / instant confirm) is within **48 hours** (so the 07:00 UTC run still covers tomorrow). Times use **Europe/London** (GMT/BST). Cancelled, `pending_payment`, and unconfirmed `pending` rows are skipped.
 4. Public `/book` requires a phone number. UK numbers such as `07…` are normalised to `+44…`.
 5. **Dry-run (no texts sent):**  
@@ -96,9 +96,9 @@ When the client enters a phone number, the same notification path also sends a s
 
 - `TWILIO_ACCOUNT_SID`
 - `TWILIO_AUTH_TOKEN`
-- `TWILIO_FROM_NUMBER` (E.164, e.g. `+447…` — or `TWILIO_PHONE_NUMBER`)
+- `TWILIO_FROM_NUMBER` — alphanumeric sender ID (max 11 characters, e.g. `LBeauClinic`) or an E.164 number (`TWILIO_PHONE_NUMBER` is an alias). The app does not treat this as a client phone number.
 
-If Twilio is unset, SMS is skipped quietly. UK numbers like `07…` are normalized to `+44…`.
+SMS copy is no-reply: clients are asked to call `07717 096809` rather than reply. If Twilio is unset, SMS is skipped quietly. Destination UK numbers like `07…` are normalized to `+44…`.
 
 **Optional webhook:** Create the same secret as `BOOKING_NOTIFY_WEBHOOK_SECRET` and add a Supabase **Database Webhook** on `bookings` pointing to `POST https://YOUR_DOMAIN/api/booking-notify` with header `Authorization: Bearer YOUR_SECRET`. Prefer **INSERT only** if you also use **Stripe deposits**, otherwise an UPDATE from Stripe confirmation could trigger a second notification alongside the app’s own send.
 
