@@ -53,10 +53,27 @@ The public `/book` page creates confirmed bookings when booking mode is `instant
 
 1. Run **`supabase/add_booking_reminders.sql`** once (adds `bookings.reminder_email_sent_at`).
 2. In Vercel set **`CRON_SECRET`** (long random string) for Production + Preview.
-3. Deploy — `vercel.json` schedules **`GET /api/cron/booking-reminders`** daily at **07:00 UTC** (Hobby plan allows one cron per day).
+3. Deploy — `vercel.json` schedules **`GET /api/cron/booking-reminders`** daily at **07:00 UTC** (`0 7 * * *`). Hobby only allows one run per day. After upgrading to **Vercel Pro**, you can switch to hourly (`0 * * * *`) and set `SMS_REMINDER_LEAD_HOURS=24`.
 4. Protect the route with `Authorization: Bearer $CRON_SECRET` (Vercel Cron sends this when `CRON_SECRET` is set).
 
 Each run emails clients with a **tomorrow** appointment (`confirmed` / `pending` only), once per booking.
+
+## 24h booking reminder SMS
+
+1. Run **`supabase/add_booking_sms_reminders.sql`** once in the Supabase SQL Editor. This adds:
+   - `bookings.reminder_sms_sent_at` — when the text was sent
+   - `bookings.reminder_sms_for_start` — the appointment start that SMS was about (so a reschedule can send again)
+2. In Vercel set (Production + Preview):
+   - `CRON_SECRET`
+   - `TWILIO_ACCOUNT_SID`
+   - `TWILIO_AUTH_TOKEN`
+   - **either** `TWILIO_FROM_NUMBER` (E.164, e.g. `+447…`) **or** `TWILIO_MESSAGING_SERVICE_SID`
+3. The same daily cron sends one reminder SMS when a **confirmed** booking (deposit paid / instant confirm) is within **48 hours** (so the 07:00 UTC run still covers tomorrow). Times use **Europe/London** (GMT/BST). Cancelled, `pending_payment`, and unconfirmed `pending` rows are skipped.
+4. Public `/book` requires a phone number. UK numbers such as `07…` are normalised to `+44…`.
+5. **Dry-run (no texts sent):**  
+   `curl -H "Authorization: Bearer $CRON_SECRET" "https://www.lbeauclinique.com/api/cron/booking-reminders?dryRun=1"`
+
+If Twilio is unset, SMS reminders are skipped and logged; the email reminder still runs.
 
 ## Admin custom bookings
 

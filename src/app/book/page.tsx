@@ -10,6 +10,7 @@ import {
   BOOKING_DEPOSIT_AMOUNT_CENTS,
   formatDepositGBP,
 } from "@/lib/booking-deposit";
+import { toE164Phone } from "@/lib/phone";
 import {
   bookingOccupiedRange,
   minutesFromTimeString,
@@ -251,11 +252,21 @@ function BookPageContent() {
     if (
       !clientName ||
       !clientEmail ||
+      !clientPhone.trim() ||
       !selectedServiceId ||
       !effectiveSelectedDate ||
       !effectiveSelectedTime
     ) {
-      setMessage("Please complete your name, email, service, date, and time.");
+      setMessage(
+        "Please complete your name, email, phone, service, date, and time.",
+      );
+      return;
+    }
+
+    if (!toE164Phone(clientPhone)) {
+      setMessage(
+        "Please enter a valid UK phone number (e.g. 07712 345678) so we can text your reminder.",
+      );
       return;
     }
 
@@ -294,7 +305,7 @@ function BookPageContent() {
       id: bookingId,
       client_name: clientName,
       client_email: clientEmail,
-      client_phone: clientPhone || null,
+      client_phone: clientPhone.trim(),
       service_id: selectedServiceId,
       treatment_id: selectedTreatmentId || null,
       requested_date: effectiveSelectedDate,
@@ -519,8 +530,11 @@ function BookPageContent() {
                 />
                 <BookingInput
                   label="Phone"
+                  type="tel"
+                  required
                   value={clientPhone}
                   onChange={setClientPhone}
+                  hint="Required — we text a reminder the day before. UK numbers, e.g. 07712 345678."
                 />
               </div>
 
@@ -596,22 +610,35 @@ function BookingInput({
   label,
   value,
   type = "text",
+  required = false,
+  hint,
   onChange,
 }: {
   label: string;
   value: string;
   type?: string;
+  required?: boolean;
+  hint?: string;
   onChange: (value: string) => void;
 }) {
   return (
     <label className="grid gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#9b7a45]">
       {label}
+      {required ? " *" : ""}
       <input
         type={type}
         value={value}
+        required={required}
+        autoComplete={type === "tel" ? "tel" : type === "email" ? "email" : "name"}
+        inputMode={type === "tel" ? "tel" : undefined}
         onChange={(event) => onChange(event.target.value)}
         className="rounded-2xl border border-[#dfcfb9] bg-[#f6f0e7] px-4 py-3 text-sm font-semibold normal-case tracking-normal text-[#2a211b] outline-none transition focus:border-[#b9945b]"
       />
+      {hint ? (
+        <span className="text-[11px] font-medium normal-case tracking-normal text-[#776b5f]">
+          {hint}
+        </span>
+      ) : null}
     </label>
   );
 }

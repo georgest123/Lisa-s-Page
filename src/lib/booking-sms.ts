@@ -3,11 +3,54 @@ import { toE164Phone } from "@/lib/phone";
 
 export type BookingSmsKind = "created" | "updated";
 
+export type TwilioConfig = {
+  accountSid: string;
+  authToken: string;
+  from?: string;
+  messagingServiceSid?: string;
+};
+
+export function getTwilioConfig(): TwilioConfig | null {
+  const accountSid = process.env.TWILIO_ACCOUNT_SID?.trim();
+  const authToken = process.env.TWILIO_AUTH_TOKEN?.trim();
+  const messagingServiceSid = process.env.TWILIO_MESSAGING_SERVICE_SID?.trim();
+  const from =
+    process.env.TWILIO_FROM_NUMBER?.trim() ||
+    process.env.TWILIO_PHONE_NUMBER?.trim();
+
+  if (!accountSid || !authToken) return null;
+  if (!messagingServiceSid && !from) return null;
+
+  return {
+    accountSid,
+    authToken,
+    ...(from ? { from } : {}),
+    ...(messagingServiceSid ? { messagingServiceSid } : {}),
+  };
+}
+
+export function twilioMessageParams(options: {
+  to: string;
+  body: string;
+  config: TwilioConfig;
+}): URLSearchParams {
+  const params = new URLSearchParams({
+    To: options.to,
+    Body: options.body,
+  });
+  if (options.config.messagingServiceSid) {
+    params.set("MessagingServiceSid", options.config.messagingServiceSid);
+  } else if (options.config.from) {
+    params.set("From", options.config.from);
+  }
+  return params;
+}
+
 function formatTime(time: string): string {
   return time.slice(0, 5);
 }
 
-function buildSmsBody(
+export function buildSmsBody(
   booking: Pick<
     Booking,
     "client_name" | "requested_date" | "requested_time" | "status"
@@ -18,15 +61,68 @@ function buildSmsBody(
   const when = `${booking.requested_date} at ${formatTime(booking.requested_time)}`;
   const firstName = booking.client_name.trim().split(/\s+/)[0] || "there";
 
-  if (kind === "updated") {
-    return `Hi ${firstName}, your L'Beau Clinique booking was updated to ${when} (${treatmentLabel}). Reply to this number if you need us.`;
+  switch (kind) {
+    case "updated":
+      return `Hi ${firstName}, your L'Beau Clinique booking was updated to ${when} (${treatmentLabel}). Reply to this number if you need us.`;
+    case "created":
+      if (booking.status === "confirmed") {
+        return `Hi ${firstName}, your L'Beau Clinique booking is confirmed for ${when} (${treatmentLabel}). We look forward to seeing you.`;
+      }
+      return `Hi ${firstName}, we received your L'Beau Clinique booking request for ${when} (${treatmentLabel}). We'll confirm shortly.`;
+    default: {
+      const _never: never = kind;
+      void _never;
+      return `Hi ${firstName}, your L'Beau Clinique booking is ${when} (${treatmentLabel}).`;
+    }
+  }
+}
+
+export async function sendTwilioSms(options: {
+  to: string;
+  body: string;
+  config?: TwilioConfig | null;
+  fetchImpl?: typeof fetch;
+}): Promise<{ ok: boolean; skipped?: string; error?: string }> {
+  const config = options.config ?? getTwilioConfig();
+  if (!config) {
+    return { ok: true, skipped: "Twilio not configured" };
   }
 
-  if (booking.status === "confirmed") {
-    return `Hi ${firstName}, your L'Beau Clinique booking is confirmed for ${when} (${treatmentLabel}). We look forward to seeing you.`;
-  }
+  const endpoint = `https://api.twilio.com/2010-04-01/Accounts/${config.accountSid}/Messages.json`;
+  const credentials = Buffer.from(
+    `${config.accountSid}:${config.authToken}`,
+  ).toString("base64");
+  const fetchImpl = options.fetchImpl ?? fetch;
 
-  return `Hi ${firstName}, we received your L'Beau Clinique booking request for ${when} (${treatmentLabel}). We'll confirm shortly.`;
+  try {
+    const response = await fetchImpl(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${credentials}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: twilioMessageParams({
+        to: options.to,
+        body: options.body,
+        config,
+      }).toString(),
+    });
+
+    if (!response.ok) {
+      const text = await response.text();
+      return {
+        ok: false,
+        error: `Twilio ${response.status}: ${text.slice(0, 240)}`,
+      };
+    }
+
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "SMS send failed",
+    };
+  }
 }
 
 /**
@@ -45,13 +141,8 @@ export async function sendBookingSms(
   kind: BookingSmsKind,
   treatmentLabel: string,
 ): Promise<{ ok: boolean; skipped?: string; error?: string }> {
-  const accountSid = process.env.TWILIO_ACCOUNT_SID?.trim();
-  const authToken = process.env.TWILIO_AUTH_TOKEN?.trim();
-  const from =
-    process.env.TWILIO_FROM_NUMBER?.trim() ||
-    process.env.TWILIO_PHONE_NUMBER?.trim();
-
-  if (!accountSid || !authToken || !from) {
+  const config = getTwilioConfig();
+  if (!config) {
     return { ok: true, skipped: "Twilio not configured" };
   }
 
@@ -60,35 +151,9 @@ export async function sendBookingSms(
     return { ok: true, skipped: "No valid phone number" };
   }
 
-  const body = buildSmsBody(booking, kind, treatmentLabel);
-  const endpoint = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`;
-  const credentials = Buffer.from(`${accountSid}:${authToken}`).toString(
-    "base64",
-  );
-
-  try {
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${credentials}`,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({ To: to, From: from, Body: body }).toString(),
-    });
-
-    if (!response.ok) {
-      const text = await response.text();
-      return {
-        ok: false,
-        error: `Twilio ${response.status}: ${text.slice(0, 240)}`,
-      };
-    }
-
-    return { ok: true };
-  } catch (error) {
-    return {
-      ok: false,
-      error: error instanceof Error ? error.message : "SMS send failed",
-    };
-  }
+  return sendTwilioSms({
+    to,
+    body: buildSmsBody(booking, kind, treatmentLabel),
+    config,
+  });
 }
